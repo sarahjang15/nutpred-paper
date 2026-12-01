@@ -4,7 +4,7 @@ Code for **"Predicting the Calcium, Dietary Fiber, and Iron Contents in Branded 
 
 nutpred predicts the **calcium, dietary fiber and iron** content of branded foods from information already on the label: the nutrition panel and the ingredient list.
 
-![How an ingredient statement becomes the three feature blocks: cleaning and tokenization, selection of the 100 most frequent ingredients, then embedding, binary and positional-score features](data/feature_diagram.png)
+![Graphical abstract: ingredient list preprocessing, selection of the 100 most frequent ingredients, and the embedding, binary and positional-score features](data/graphical_abstract.png)
 
 ## Overview
 
@@ -29,15 +29,15 @@ Input and output files can live anywhere; nothing has to sit inside the reposito
 
 ## Data
 
-The analysis uses the USDA FoodData Central **Branded Foods** database (April 2025 release), **SR Legacy** (April 2018) and the USDA **Ingredient Thesaurus**, all available from <https://fdc.nal.usda.gov/download-datasets/>. How the snack cohort was selected from Branded Foods is described in the manuscript (Methods, Sample selection and quality control); this repository starts from that cohort table.
+The analysis uses the USDA FoodData Central **Branded Foods** database (April 2025 release), **SR Legacy** (April 2018) and the USDA **Ingredient Thesaurus**, all available from <https://fdc.nal.usda.gov/download-datasets/>.
 
-`data/` holds:
-
-- `food_df.example.csv` — 104 real products drawn from the cohort (seed 42, 13 per target zero-pattern cell), with their USDA `fdc_id`, the paper's own train-fitted `umap_20`, and the `binary_` / `score_` / `n_ingredients` columns built by `nutpred.build_ingredient_features`. It is an example, not a result: metrics from it say nothing about the paper.
-- `thesaurus.xlsx` — the complete USDA Ingredient Thesaurus (25,671 rows), unchanged.
-- `ingnut_df.example.csv` — the paper's top-100 snack ingredient reference table (SR Legacy profiles, Supplementary Table S2). For your own data, supply a reference table built from SR Legacy in the same layout.
-- `fortification_lexicon.example.csv` — the fortificant terms the paper's flags were matched with (calcium 16, fiber 19, iron 3). The paper's `high_<nutrient>` flags were annotated manually per ingredient statement and are not distributed.
-- `feature_diagram.png` — the figure above.
+| File in `data/` | Contents |
+|---|---|
+| `food_df.example.csv` | 104 real products drawn from the cohort (seed 42, 13 per target zero-pattern cell), with their USDA `fdc_id`, the paper's own train-fitted `umap_20`, and the `binary_` / `score_` / `n_ingredients` columns built by `nutpred.build_ingredient_features`. An example, not a result: metrics from it say nothing about the paper. |
+| `thesaurus.xlsx` | The complete USDA Ingredient Thesaurus (25,671 rows), unchanged. |
+| `ingnut_df.example.csv` | The paper's top-100 snack ingredient reference table (SR Legacy profiles, Supplementary Table S2). For your own data, supply a reference table built from SR Legacy in the same layout. |
+| `fortification_lexicon.example.csv` | The fortificant terms the paper's flags were matched with (calcium 16, fiber 19, iron 3). The paper's `high_<nutrient>` flags were annotated manually per ingredient statement and are not distributed. |
+| `graphical_abstract.png` | The figure above. |
 
 No OpenAI API key or API output is distributed. `--embed` and `predict_yield_factors` need your own key in a text file (first line), passed as `--api-key-file`.
 
@@ -129,7 +129,7 @@ nutpred/
   metrics.py                            R², RMSE, W20, W20-Z, EU tolerance
   viz.py                                target distribution, SHAP and observed-vs-predicted plots
 data/                                   example products, USDA thesaurus, reference table,
-                                        fortificant lexicon, diagram
+                                        fortificant lexicon, graphical abstract
 tests/                                  unit tests (python -m pytest)
 requirements.txt, pyproject.toml
 ```

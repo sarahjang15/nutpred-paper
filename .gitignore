@@ -7,7 +7,7 @@ data/*
 !data/thesaurus.xlsx
 !data/ingnut_df.example.csv
 !data/fortification_lexicon.example.csv
-!data/feature_diagram.png
+!data/graphical_abstract.png
 
 nutpred_outputs*/
 *.log
