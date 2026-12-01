@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nutpred"
+version = "0.3.0"
+description = "Predict calcium, dietary fiber and iron of branded foods from the nutrition panel and ingredient list."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Seoyun Jang", email = "syjang115@snu.ac.kr" }]
+dependencies = [
+  "numpy>=2.0,<3",
+  "pandas>=2.0,<3",
+  "scikit-learn>=1.6,<2",
+  "xgboost>=2.0,<4",
+  "optuna>=3.6,<5",
+  "cvxpy>=1.4,<2",
+  "osqp>=0.6,<2",
+  "matplotlib>=3.7,<4",
+  "openpyxl>=3.1,<4",
+  "shap>=0.44,<1",
+  "umap-learn>=0.5",
+  "openai>=1.0",
+]
+
+[project.urls]
+Repository = "https://github.com/sarahjang15/nutpred-paper"
+
+[tool.setuptools.packages.find]
+include = ["nutpred*"]
