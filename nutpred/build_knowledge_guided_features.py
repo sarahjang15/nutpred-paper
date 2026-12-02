@@ -25,6 +25,7 @@ import cvxpy as cp
 import numpy as np
 import pandas as pd
 
+from nutpred import start_log
 from nutpred.predict_yield_factors import YF_COL
 from nutpred.prepare_food_df import NUT8, TARGETS, train_mask
 from nutpred.preprocess_ingredients import INGREDIENT_CAP, map_ingredients, read_vocabulary
@@ -149,7 +150,7 @@ def fortification_flags(ingredients: pd.Series, lexicon: pd.DataFrame) -> pd.Dat
     return pd.DataFrame(out, index=ingredients.index)
 
 
-def add_ing_pred(df: pd.DataFrame, args) -> None:
+def add_ing_pred(df: pd.DataFrame, args, log) -> None:
     if args.method == "yf_opt" and YF_COL not in df.columns:
         raise SystemExit(f"--method yf_opt needs a {YF_COL!r} column; build it with nutpred.predict_yield_factors")
     ingnut_df, vocab = read_vocabulary(pd.read_csv(args.ingnut_df))
@@ -166,8 +167,8 @@ def add_ing_pred(df: pd.DataFrame, args) -> None:
     for t, p in preds.items():
         df[f"{t}{AUX_SUFFIX}"] = np.where(covered, p, np.nan)
 
-    print(f"method={args.method}  covered {int(covered.sum()):,}/{len(df):,} products"
-          + (f"  failed solves (uniform ratios used): {n_failed}" if args.method != "sum" else ""))
+    log.info("method=%s: covered %s/%s products%s", args.method, f"{int(covered.sum()):,}", f"{len(df):,}",
+             f"; failed solves (uniform ratios used): {n_failed}" if args.method != "sum" else "")
 
 
 def main() -> None:
@@ -188,24 +189,26 @@ def main() -> None:
     if args.method and args.ingnut_df is None:
         ap.error("--method needs --ingnut-df")
 
+    log = start_log(args.out_csv.parent, "build_knowledge_guided_features")
+    log.info("Reading %s", args.food_df)
     df = pd.read_csv(args.food_df, low_memory=False)
     if args.fortification_lexicon:
         flags = fortification_flags(df["ingredients"], pd.read_csv(args.fortification_lexicon))
         df[flags.columns] = flags
-        print("fortified: " + ", ".join(f"{c} {int(flags[c].sum()):,}" for c in flags))
+        log.info("fortified: %s", ", ".join(f"{c} {int(flags[c].sum()):,}" for c in flags))
     if args.rich_flags:
         rich = pd.read_csv(args.rich_flags)
         cols = [f"high_{n}" for n in FORTIFICATION_NUTRIENTS.values() if f"high_{n}" in rich.columns]
         if not cols or rich["fdc_id"].duplicated().any():
             raise SystemExit("--rich-flags needs unique fdc_id and at least one high_<nutrient> column")
         df = df.drop(columns=[c for c in cols if c in df.columns]).merge(rich[["fdc_id"] + cols], on="fdc_id", how="left")
-        print(f"rich flags merged: {', '.join(cols)} ({int(df[cols[0]].notna().sum()):,} products matched)")
+        log.info("rich flags merged: %s (%s products matched)", ", ".join(cols),
+                 f"{int(df[cols[0]].notna().sum()):,}")
     if args.method:
-        add_ing_pred(df, args)
+        add_ing_pred(df, args, log)
 
-    args.out_csv.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out_csv, index=False)
-    print(f"Wrote {args.out_csv}")
+    log.info("Wrote %s", args.out_csv)
 
 
 if __name__ == "__main__":

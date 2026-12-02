@@ -16,6 +16,7 @@ from typing import Dict, List
 
 import pandas as pd
 
+from nutpred import start_log
 from nutpred.embed import read_api_key
 from nutpred.prepare_food_df import NUT8
 from nutpred.preprocess_ingredients import INGREDIENT_CAP, map_ingredients
@@ -158,10 +159,14 @@ def main() -> None:
 
     from openai import OpenAI
 
+    log = start_log(args.out_csv.parent, "predict_yield_factors")
     client = OpenAI(api_key=read_api_key(args.api_key_file))
+    log.info("Reading %s", args.food_df)
     df = pd.read_csv(args.food_df, low_memory=False)
     _, mapped = map_ingredients(df, pd.read_excel(args.thesaurus_df),
                                 cap=None if args.no_ingredient_cap else INGREDIENT_CAP)
+    log.info("requesting yield factors for %s products with mapped ingredients",
+             f"{sum(bool(t) for t in mapped):,}")
 
     values = []
     for (_, row), tokens in zip(df.iterrows(), mapped):
@@ -174,9 +179,8 @@ def main() -> None:
         values.append([round(v, 3) for v in align(tokens, predict_row(client, prompt))])
     df[YF_COL] = [str(v) for v in values]
 
-    args.out_csv.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out_csv, index=False)
-    print(f"Wrote {args.out_csv} ({sum(map(len, values)):,} yield factors)")
+    log.info("Wrote %s (%s yield factors)", args.out_csv, f"{sum(map(len, values)):,}")
 
 
 if __name__ == "__main__":

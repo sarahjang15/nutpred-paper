@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from nutpred import start_log
 from nutpred.embed import embedding_columns, read_api_key
 from nutpred.prepare_food_df import train_mask
 from nutpred.preprocess_ingredients import (
@@ -45,6 +46,10 @@ def main() -> None:
     if "embed" in blocks and args.api_key_file is None:
         ap.error("--embed needs --api-key-file")
 
+    log = start_log(args.out_csv.parent, "build_ingredient_features")
+    log.info("Reading %s", args.food_df)
+    log.info("blocks: %s; ingredient cap: %s", ", ".join(sorted(blocks)),
+             "none" if args.no_ingredient_cap else INGREDIENT_CAP)
     df = pd.read_csv(args.food_df, low_memory=False)
     stale = [c for c in df.columns if c == "n_ingredients"
              or ("binary" in blocks and c.startswith("binary_"))
@@ -59,16 +64,15 @@ def main() -> None:
         _, vocab = read_vocabulary(pd.read_csv(args.ingnut_df))
         binary, score = binary_score_features(restrict_to_vocabulary(mapped, vocab), vocab, index=df.index)
         new += [b for name, b in (("binary", binary), ("score", score)) if name in blocks]
-        print(f"vocabulary: {len(vocab)} ingredients")
+        log.info("binary/score: vocabulary of %d ingredients", len(vocab))
     if "embed" in blocks:
         mask = train_mask(df, seed=args.random_state)
         new.append(embedding_columns(df, args.dims, read_api_key(args.api_key_file), mask, args.random_state))
-        print(f"UMAP {args.dims} fit on {int(mask.sum()):,} train rows")
+        log.info("embeddings: UMAP %s fit on %s train rows", args.dims, f"{int(mask.sum()):,}")
 
     out = pd.concat([df] + new, axis=1)
-    args.out_csv.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(args.out_csv, index=False)
-    print(f"Wrote {args.out_csv} ({out.shape[0]:,} rows, {out.shape[1]} cols)")
+    log.info("Wrote %s (%s rows, %d cols)", args.out_csv, f"{out.shape[0]:,}", out.shape[1])
 
 
 if __name__ == "__main__":

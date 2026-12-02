@@ -7,13 +7,13 @@ The train/test split used by every later step is defined here as well.
 from __future__ import annotations
 
 import argparse
-import logging
-from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
+
+from nutpred import start_log
 
 NUT8 = [
     "Energy(kcal)", "Carbohydrate(g)", "Total fat(g)", "Protein(g)",
@@ -135,13 +135,7 @@ def main() -> None:
                     help="skip the mean + 3 SD target cut (for a table already trimmed)")
     args = ap.parse_args()
 
-    log_dir = args.out_csv.parent / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log_file = log_dir / f"prepare_food_df_{datetime.now():%Y%m%d_%H%M%S}.log"
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
-                        handlers=[logging.FileHandler(log_file), logging.StreamHandler()])
-    log = logging.getLogger("nutpred")
-
+    log = start_log(args.out_csv.parent, "prepare_food_df")
     log.info("Reading %s", args.food_df)
     df = pd.read_csv(args.food_df, low_memory=False)
     missing = [c for c in NUT8 + TARGETS + DUPLICATE_KEY if c not in df.columns]

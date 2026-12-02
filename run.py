@@ -17,6 +17,7 @@ import pandas as pd
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
+from nutpred import start_log
 from nutpred.build_knowledge_guided_features import FORTIFICATION_NUTRIENTS
 from nutpred.embed import expand_vector_column
 from nutpred.predict import MODEL_TYPES, train_and_evaluate
@@ -90,11 +91,10 @@ def main() -> None:
     if args.shap and args.model_type != "xgboost":
         ap.error("--shap needs --model-type xgboost")
 
-    args.outdir.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
-                        handlers=[logging.FileHandler(args.outdir / "run.log"), logging.StreamHandler()])
+    start_log(args.outdir, "run")
     (args.outdir / "config.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
 
+    logger.info("Reading %s", args.food_df)
     df = pd.read_csv(args.food_df, low_memory=False)
     df[SPLIT_COL] = assign_split(df, seed=args.random_state).to_numpy()
     if args.covered_only:

@@ -76,8 +76,7 @@ Run from the repository root; the commands use the example data. For your own da
 
 ```bash
 # 1. Validity check, mean + 3 SD target outlier removal, duplicate removal
-#    (--no-outlier-removal for a table that is already trimmed, such as the example;
-#    the steps and row counts are also written to logs/prepare_food_df_<datetime>.log)
+#    (--no-outlier-removal for a table that is already trimmed, such as the example)
 python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlier-removal \
   --out-csv food_df.csv
 
@@ -113,6 +112,8 @@ python run.py --food-df food_df_kg.csv \
   --n-trials 100 --n-jobs 16 --shap
 ```
 
+Each step logs its main steps to the screen and to `logs/<step>_<YYYYMMDD_HHMMSS>.log` next to its output (for `run.py`, inside `--outdir`).
+
 Every step computes the same train/test split from the table it is given (80/20, seed 42, stratified on the targets' zero pattern), so UMAP and the optimizer's scaling are fit on the rows `run.py` trains on. Keep the rows and their order unchanged after step 1.
 
 `build_ingredient_features` builds all three blocks unless `--binary`, `--score` or `--embed` selects some; `--dims 20 100` builds several embedding sizes. `prepare_food_df --validity-nutrients` sets which nutrients the validity rules use (default: energy, carbohydrate, total fat, protein, saturated fat, cholesterol); a rule applies only when all its nutrients are listed. The ingredient steps map the first 20 ingredients of each label; `--no-ingredient-cap` maps all of them.
@@ -146,7 +147,7 @@ requirements.txt, pyproject.toml
 - `metrics.csv` — one row per target and feature set, on the test set: R², RMSE, W20, W20-Z, EU, and for the hurdle model the Stage 1 accuracy, F1, test AUROC, cross-validated AUROC and threshold;
 - `predictions.csv` — every product with its split, `n_ingredients`, serving size, targets and predictions (plus Stage 1 zero probabilities for the hurdle model);
 - `target_distributions.png`, `observed_vs_predicted_<feature set>.png` (W20, W20-Z and EU tolerance), and `shap_<feature set>.png` with `--shap`;
-- `config.json` and `run.log`.
+- `config.json` and `logs/run_<YYYYMMDD_HHMMSS>.log`.
 
 ## Citation
 
