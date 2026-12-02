@@ -76,7 +76,8 @@ Run from the repository root; the commands use the example data. For your own da
 
 ```bash
 # 1. Validity check, mean + 3 SD target outlier removal, duplicate removal
-#    (--no-outlier-removal for a table that is already trimmed, such as the example)
+#    (--no-outlier-removal for a table that is already trimmed, such as the example;
+#    the steps and row counts are also written to logs/prepare_food_df_<datetime>.log)
 python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlier-removal \
   --out-csv food_df.csv
 

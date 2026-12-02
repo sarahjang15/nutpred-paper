@@ -7,6 +7,8 @@ The train/test split used by every later step is defined here as well.
 from __future__ import annotations
 
 import argparse
+import logging
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -133,18 +135,27 @@ def main() -> None:
                     help="skip the mean + 3 SD target cut (for a table already trimmed)")
     args = ap.parse_args()
 
+    log_dir = args.out_csv.parent / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / f"prepare_food_df_{datetime.now():%Y%m%d_%H%M%S}.log"
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
+                        handlers=[logging.FileHandler(log_file), logging.StreamHandler()])
+    log = logging.getLogger("nutpred")
+
+    log.info("Reading %s", args.food_df)
     df = pd.read_csv(args.food_df, low_memory=False)
     missing = [c for c in NUT8 + TARGETS + DUPLICATE_KEY if c not in df.columns]
     if missing:
         raise SystemExit(f"--food-df is missing columns: {sorted(set(missing))}")
+    log.info("validity nutrients: %s", ", ".join(args.validity_nutrients))
+    log.info("outlier removal: %s", "off" if args.no_outlier_removal else "mean + 3 SD")
     df, counts = prepare(df, args.validity_nutrients, outlier_removal=not args.no_outlier_removal)
     for step, n in counts.items():
-        print(f"  {step:<20}{n:>8,}")
+        log.info("%-20s%8s", step, f"{n:,}")
     split = assign_split(df).value_counts()
-    print(f"  split               {split.get(TRAIN, 0):,} train / {split.get(TEST, 0):,} test")
-    args.out_csv.parent.mkdir(parents=True, exist_ok=True)
+    log.info("split: %s train / %s test", f"{split.get(TRAIN, 0):,}", f"{split.get(TEST, 0):,}")
     df.to_csv(args.out_csv, index=False)
-    print(f"Wrote {args.out_csv}")
+    log.info("Wrote %s", args.out_csv)
 
 
 if __name__ == "__main__":
