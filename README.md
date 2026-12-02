@@ -33,7 +33,7 @@ The analysis uses the USDA FoodData Central **Branded Foods** database (April 20
 
 | File in `data/` | Contents |
 |---|---|
-| `food_df.example.csv` | 104 real products drawn from the cohort (seed 42, 13 per target zero-pattern cell), with their USDA `fdc_id`, the paper's own train-fitted `umap_20`, and the `binary_` / `score_` / `n_ingredients` columns built by `nutpred.build_ingredient_features`. An example, not a result: metrics from it say nothing about the paper. |
+| `food_df.example.csv` | 100 real products drawn from the cohort (seed 42, 12–13 per target zero-pattern cell), with their USDA `fdc_id`, the paper's own train-fitted `umap_20`, and the `binary_` / `score_` / `n_ingredients` columns built by `nutpred.build_ingredient_features`. An example, not a result: metrics from it say nothing about the paper. |
 | `thesaurus.xlsx` | The complete USDA Ingredient Thesaurus (25,671 rows), unchanged. |
 | `ingnut_df.example.csv` | The paper's top-100 snack ingredient reference table (SR Legacy profiles, Supplementary Table S2). For your own data, supply a reference table built from SR Legacy in the same layout. |
 | `fortification_lexicon.example.csv` | The fortificant terms the paper's flags were matched with (calcium 16, fiber 19, iron 3). The paper's `high_<nutrient>` flags were annotated manually per ingredient statement and are not distributed. |
