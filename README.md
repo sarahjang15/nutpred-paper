@@ -83,13 +83,13 @@ python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlie
 # 2. Ingredient features: binary, score and umap_20 (UMAP fit on training rows)
 #    (without an OpenAI key, add --binary --score; the example's umap_20 is kept)
 python -m nutpred.build_ingredient_features --food-df food_df.csv \
-  --ingnut-df data/ingnut_df.example.csv \
+  --thesaurus-df data/thesaurus.xlsx --ingnut-df data/ingnut_df.example.csv \
   --api-key-file ~/openai_key.txt \
   --out-csv food_df_features.csv
 
 # 3a. (Optional, for --method yf_opt) per-ingredient processing yield factors
 python -m nutpred.predict_yield_factors --food-df food_df_features.csv \
-  --api-key-file ~/openai_key.txt \
+  --thesaurus-df data/thesaurus.xlsx --api-key-file ~/openai_key.txt \
   --out-csv food_df_yf.csv
 
 # 3b. (Optional) knowledge-guided features: auxiliary predictions <target>_ing_pred and
@@ -101,7 +101,7 @@ python -m nutpred.predict_yield_factors --food-df food_df_features.csv \
 #                        (read food_df_yf.csv instead)
 #       --method sum     the plain sum of reference values over the product's ingredients
 python -m nutpred.build_knowledge_guided_features --food-df food_df_features.csv \
-  --ingnut-df data/ingnut_df.example.csv --method opt \
+  --thesaurus-df data/thesaurus.xlsx --ingnut-df data/ingnut_df.example.csv --method opt \
   --fortification-lexicon data/fortification_lexicon.example.csv \
   --out-csv food_df_kg.csv
 
@@ -116,7 +116,7 @@ Each step logs its main steps to the screen and to `logs/<step>_<YYYYMMDD_HHMMSS
 
 Every step computes the same train/test split from the table it is given (80/20, seed 42, stratified on the targets' zero pattern), so UMAP and the optimizer's scaling are fit on the rows `run.py` trains on. Keep the rows and their order unchanged after step 1.
 
-`build_ingredient_features` builds all three blocks unless `--binary`, `--score` or `--embed` selects some; `--dims 20 100` builds several embedding sizes. `prepare_food_df --validity-nutrients` sets which nutrients the validity rules use (default: energy, carbohydrate, total fat, protein, saturated fat, cholesterol); a rule applies only when all its nutrients are listed. The ingredient steps map the first 20 ingredients of each label; `--no-ingredient-cap` maps all of them.
+`build_ingredient_features` builds all three blocks unless `--binary`, `--score` or `--embed` selects some; `--dims 20 100` builds several embedding sizes. `prepare_food_df --validity-nutrients` sets which nutrients the validity rules use (default: energy, carbohydrate, total fat, protein, saturated fat, cholesterol); a rule applies only when all its nutrients are listed. The ingredient steps map the first 20 ingredients of each label through the thesaurus (`--thesaurus-df`); `--no-ingredient-cap` maps all of them. Step 2 also writes the lists behind the features: `parsed_ingredients_full` (every parsed ingredient), `parsed_ingredients` (the first 20) and `mapped_ingredients` (their thesaurus matches; unmatched terms are dropped).
 
 ## Repository structure
 

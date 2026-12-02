@@ -4,7 +4,7 @@
         --ingnut-df data/ingnut_df.example.csv --api-key-file ~/openai_key.txt --out-csv food_df_features.csv
 
 All three blocks are built unless --binary, --score or --embed selects some.
-Also writes n_ingredients, the number of parsed ingredients per product.
+Also writes n_ingredients and the ingredient lists the features are built from.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from nutpred.preprocess_ingredients import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
+LIST_COLS = ["parsed_ingredients_full", "parsed_ingredients", "mapped_ingredients"]
 
 
 def main() -> None:
@@ -51,15 +52,21 @@ def main() -> None:
     log.info("blocks: %s; ingredient cap: %s", ", ".join(sorted(blocks)),
              "none" if args.no_ingredient_cap else INGREDIENT_CAP)
     df = pd.read_csv(args.food_df, low_memory=False)
-    stale = [c for c in df.columns if c == "n_ingredients"
+    stale = [c for c in df.columns if c == "n_ingredients" or c in LIST_COLS
              or ("binary" in blocks and c.startswith("binary_"))
              or ("score" in blocks and c.startswith("score_"))
              or ("embed" in blocks and c in {f"umap_{d}" for d in args.dims})]
     df = df.drop(columns=stale)
 
-    parsed, mapped = map_ingredients(df, pd.read_excel(args.thesaurus_df),
-                                     cap=None if args.no_ingredient_cap else INGREDIENT_CAP)
-    new = [pd.Series([len(p) for p in parsed], index=df.index, name="n_ingredients")]
+    cap = None if args.no_ingredient_cap else INGREDIENT_CAP
+    parsed, mapped = map_ingredients(df, pd.read_excel(args.thesaurus_df), cap=cap)
+    head = [p[:cap] if cap else p for p in parsed]
+    log.info("thesaurus %s: matched %s of %s parsed terms", args.thesaurus_df,
+             f"{sum(map(len, mapped)):,}", f"{sum(map(len, head)):,}")
+    new = [pd.DataFrame({"n_ingredients": [len(p) for p in parsed],
+                         "parsed_ingredients_full": [str(p) for p in parsed],
+                         "parsed_ingredients": [str(h) for h in head],
+                         "mapped_ingredients": [str(m) for m in mapped]}, index=df.index)]
     if blocks & {"binary", "score"}:
         _, vocab = read_vocabulary(pd.read_csv(args.ingnut_df))
         binary, score = binary_score_features(restrict_to_vocabulary(mapped, vocab), vocab, index=df.index)
