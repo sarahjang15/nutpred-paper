@@ -72,12 +72,16 @@ This trains on the example and writes to `./nutpred_outputs` in a couple of minu
 
 ## Pipeline
 
+Run from the repository root; the commands use the example data. For your own data, replace `data/food_df.example.csv` with your cohort table and drop `--no-outlier-removal`.
+
 ```bash
 # 1. Validity check, mean + 3 SD target outlier removal, duplicate removal
 #    (--no-outlier-removal for a table that is already trimmed, such as the example)
-python -m nutpred.prepare_food_df --food-df cohort.csv --out-csv food_df.csv
+python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlier-removal \
+  --out-csv food_df.csv
 
 # 2. Ingredient features: binary, score and umap_20 (UMAP fit on training rows)
+#    (without an OpenAI key, add --binary --score; the example's umap_20 is kept)
 python -m nutpred.build_ingredient_features --food-df food_df.csv \
   --ingnut-df data/ingnut_df.example.csv \
   --api-key-file ~/openai_key.txt \
