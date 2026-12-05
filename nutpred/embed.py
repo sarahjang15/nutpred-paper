@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 
 EMBED_MODEL = "text-embedding-3-small"
-EMBED_PROMPT = "This food contains ingredients in order of quantity: "
+EMBED_PROMPT = ("Ingredients listed in descending order by quantity (from most to least); "
+                "parentheses indicate sub-ingredients: ")
 UMAP_N_NEIGHBORS = 30
 UMAP_MIN_DIST = 0.05
 
