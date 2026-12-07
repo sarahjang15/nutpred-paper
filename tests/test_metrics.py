@@ -1,7 +1,6 @@
 import numpy as np
-import pytest
 
-from nutpred.metrics import declared_value, eu_bounds, eu_mask, select_threshold, w20_mask, w20z_mask
+from nutpred.metrics import declared_value, eu_bounds, eu_mask, w20_mask, w20z_mask
 
 GRAMS = np.array(["g"] * 3, dtype=object)
 
@@ -32,7 +31,3 @@ def test_eu_tolerance_applies_to_the_rounding_interval_and_rounds_the_bounds():
     assert eu_mask([146.0, 147.0, 65.0, 64.9], [100.0] * 4, "Calcium(mg)").tolist() == [True, False, True, False]
     assert eu_mask([5.0, 5.1, 0.0, 2.5, 2.6], [3.0, 3.0, 0.4, 0.4, 0.4], "Fiber(g)").tolist() == [True, False, True, True, False]
 
-
-def test_f1_threshold_is_chosen_from_the_given_rows():
-    y = np.array([0, 0, 1, 1])
-    assert select_threshold(y, np.array([0.1, 0.2, 0.7, 0.8])) == pytest.approx(0.21)

@@ -15,7 +15,7 @@ from sklearn.ensemble import (
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import roc_auc_score
-from sklearn.model_selection import KFold, StratifiedKFold
+from sklearn.model_selection import KFold, StratifiedKFold, TunedThresholdClassifierCV
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.pipeline import Pipeline
@@ -23,7 +23,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, SVR
 from xgboost import XGBClassifier, XGBRegressor
 
-from nutpred.metrics import classifier_metrics, regression_metrics, select_threshold
+from nutpred.metrics import F1_THRESHOLDS, classifier_metrics, regression_metrics
 from nutpred.prepare_food_df import SPLIT_COL, TEST, TRAIN
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -169,11 +169,12 @@ def positive_proba(model, X) -> np.ndarray:
 
 
 def tune_classifier(model_type, X, y, n_trials, seed, n_jobs):
-    """Returns (fitted classifier, best mean CV AUROC)."""
+    """Returns (best classifier, unfitted, best mean CV AUROC, CV folds); a fitted dummy and no folds
+    when a class has fewer than two rows."""
     y = np.asarray(y).astype(int)
     n_pos, n_neg = int((y == 1).sum()), int((y == 0).sum())
     if len(np.unique(y)) < 2 or min(n_pos, n_neg) < 2:
-        return DummyClassifier(strategy="most_frequent").fit(X, y), np.nan
+        return DummyClassifier(strategy="most_frequent").fit(X, y), np.nan, None
     folds = StratifiedKFold(n_splits=max(2, min(CV_FOLDS, n_pos, n_neg)), shuffle=True, random_state=seed)
     spw = n_neg / max(n_pos, 1)
 
@@ -191,7 +192,7 @@ def tune_classifier(model_type, X, y, n_trials, seed, n_jobs):
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
     study.optimize(objective, n_trials=max(1, int(n_trials)))
     best = make_estimator(model_type, study.best_trial.user_attrs["params"], "classifier", seed, n_jobs, spw)
-    return best.fit(X, y), float(study.best_value)
+    return best, float(study.best_value), folds
 
 
 def tune_regressor(model_type, X, y, n_trials, seed, n_jobs, tune_seed=None, allow_tweedie=False):
@@ -220,14 +221,20 @@ def tune_regressor(model_type, X, y, n_trials, seed, n_jobs, tune_seed=None, all
 
 
 def fit_hurdle(model_type, X_tr, y_tr, n_trials, seed, n_jobs):
-    """Zero classifier (threshold from training rows) and a regressor on positive training rows."""
+    """Zero classifier, with the threshold maximizing mean F1 over the tuning folds, and a regressor
+    on positive training rows."""
     zero_tr = (y_tr <= 0).astype(int)
     if len(np.unique(zero_tr)) < 2:
         clf = DummyClassifier(strategy="constant", constant=int(zero_tr[0])).fit(X_tr, zero_tr)
         threshold, cv_auc = 0.5, np.nan
     else:
-        clf, cv_auc = tune_classifier(model_type, X_tr, zero_tr, n_trials, seed, n_jobs)
-        threshold = select_threshold(zero_tr, positive_proba(clf, X_tr))
+        clf, cv_auc, folds = tune_classifier(model_type, X_tr, zero_tr, n_trials, seed, n_jobs)
+        if folds is None:
+            threshold = 0.5
+        else:
+            tuned = TunedThresholdClassifierCV(clf, scoring="f1", response_method="predict_proba",
+                                               thresholds=F1_THRESHOLDS, cv=folds).fit(X_tr, zero_tr)
+            clf, threshold = tuned.estimator_, float(tuned.best_threshold_)
     pos = y_tr > 0
     if not pos.any():
         reg = None

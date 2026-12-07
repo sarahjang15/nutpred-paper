@@ -158,16 +158,6 @@ def regression_metrics(y, p, target, serving_size, serving_size_unit) -> dict:
     }
 
 
-def select_threshold(y_zero, prob_zero) -> float:
-    """Cut-off on the zero-class probability that maximises F1 (first best on 0.01..0.99)."""
-    best_thr, best = 0.5, -np.inf
-    for thr in F1_THRESHOLDS:
-        score = f1_score(y_zero, (prob_zero >= thr).astype(int), zero_division=0)
-        if score > best:
-            best, best_thr = float(score), float(thr)
-    return best_thr
-
-
 def classifier_metrics(y_zero, z_pred, prob_zero) -> dict:
     two_classes = len(np.unique(y_zero)) == 2
     return {
