@@ -69,7 +69,7 @@ def build_feature_sets(df, base_panel, ing_features, extra_groups, targets) -> d
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--food-df", type=Path, default=REPO / "data/food_df.example.csv")
+    ap.add_argument("--food-df", type=Path, required=True)
     ap.add_argument("--outdir", type=Path, default=Path("nutpred_outputs"))
     ap.add_argument("--base-panel", choices=list(PANELS), default="nut8")
     ap.add_argument("--ing-feature", default="none,binary,score,umap_20",
