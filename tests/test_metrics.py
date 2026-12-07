@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from nutpred.metrics import declared_value, eu_mask, select_threshold, w20_mask, w20z_mask
+from nutpred.metrics import declared_value, eu_bounds, eu_mask, select_threshold, w20_mask, w20z_mask
 
 GRAMS = np.array(["g"] * 3, dtype=object)
 
@@ -26,9 +26,11 @@ def test_declared_value_rounding():
     assert declared_value([1.25], "Iron(mg)").tolist() == [1.3]
 
 
-def test_eu_band_is_centred_on_the_declared_prediction():
-    assert eu_mask([145.0, 146.0, 65.0, 64.0], [100.0] * 4, "Calcium(mg)").tolist() == [True, False, True, False]
-    assert eu_mask([5.0, 5.1, 0.0], [3.0, 3.0, 0.4], "Fiber(g)").tolist() == [True, False, True]
+def test_eu_tolerance_applies_to_the_rounding_interval_and_rounds_the_bounds():
+    assert [b.tolist() for b in eu_bounds([8.5], "Fiber(g)")] == [[6.5], [11.0]]
+    assert eu_mask([10.8, 11.1, 6.5, 6.4], [8.5] * 4, "Fiber(g)").tolist() == [True, False, True, False]
+    assert eu_mask([146.0, 147.0, 65.0, 64.9], [100.0] * 4, "Calcium(mg)").tolist() == [True, False, True, False]
+    assert eu_mask([5.0, 5.1, 0.0, 2.5, 2.6], [3.0, 3.0, 0.4, 0.4, 0.4], "Fiber(g)").tolist() == [True, False, True, True, False]
 
 
 def test_f1_threshold_is_chosen_from_the_given_rows():

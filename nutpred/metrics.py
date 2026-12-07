@@ -13,7 +13,7 @@ MASS_UNITS = {"g", "grm", "gm", "ml", "mlt"}
 SIGFIG = {"Calcium(mg)": 3, "Iron(mg)": 2}
 MACRO_ROUNDING = ((10.0, 1.0, True), (0.5, 0.1, False))
 MINERAL_BAND = (-0.35, 0.45)
-FIBER_TIERS = ((10.0, "abs", 2.0), (40.0, "rel", 0.20), (np.inf, "abs", 8.0))
+FIBER_BAND = ((10.0, 2.0), (40.0, 0.20), 8.0)
 
 F1_THRESHOLDS = np.linspace(0.01, 0.99, 99)
 
@@ -85,27 +85,65 @@ def declared_value(p, target) -> np.ndarray:
     return out
 
 
-def eu_mask(y, p, target) -> np.ndarray:
-    """EU tolerance around the declared (rounded) prediction."""
-    y = np.asarray(y, float)
-    d = declared_value(p, target)
-    ok = np.isfinite(y) & np.isfinite(d)
-    out = np.zeros(len(y), dtype=bool)
-    if target == "Fiber(g)":
-        half = np.full(len(y), np.nan)
-        mag, lower = np.abs(d), 0.0
-        for upper, kind, value in FIBER_TIERS:
-            sel = (mag >= lower) & (mag < upper) if np.isfinite(upper) else (mag >= lower)
-            half[sel] = value if kind == "abs" else value * mag[sel]
-            lower = upper
-        out[ok] = np.abs(y[ok] - d[ok]) <= half[ok]
+def _rounding_step(values, target) -> np.ndarray:
+    v = np.abs(np.asarray(values, float))
+    out = np.full(v.shape, np.nan)
+    live = np.isfinite(v) & (v > 0)
+    if target in SIGFIG:
+        out[live] = np.power(10.0, np.floor(np.log10(v[live])) - (SIGFIG[target] - 1))
         return out
-    nz = ok & (d != 0)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        rel = (y[nz] - d[nz]) / d[nz]
-    out[nz] = (rel >= MINERAL_BAND[0]) & (rel <= MINERAL_BAND[1])
-    zero = ok & (d == 0)
-    out[zero] = np.abs(y[zero]) <= 1e-8
+    remaining = live.copy()
+    for bound, step, inclusive in MACRO_ROUNDING:
+        sel = remaining & (v >= bound if inclusive else v > bound)
+        out[sel] = step
+        remaining &= ~sel
+    return out
+
+
+def _rounding_interval(d, target) -> tuple[np.ndarray, np.ndarray]:
+    d = np.asarray(d, float)
+    lo, hi = np.full(d.shape, np.nan), np.full(d.shape, np.nan)
+    floor = None if target in SIGFIG else MACRO_ROUNDING[-1][0]
+    zero = np.isfinite(d) & (d == 0)
+    lo[zero] = 0.0
+    hi[zero] = 0.0 if floor is None else floor
+    pos = np.isfinite(d) & (d > 0)
+    if pos.any():
+        dp = d[pos]
+        step_hi = _rounding_step(dp, target)
+        step_lo = _rounding_step(dp * (1.0 - 1e-12), target)
+        on_floor = ~np.isfinite(step_hi)
+        if on_floor.any():
+            step_hi[on_floor] = _rounding_step(dp[on_floor] * (1.0 + 1e-12), target)
+            step_lo[on_floor] = step_hi[on_floor]
+        lo[pos] = dp - step_lo / 2.0
+        hi[pos] = dp + step_hi / 2.0 - step_hi / 10.0
+        if floor is not None:
+            lo[pos] = np.maximum(lo[pos], floor)
+    return lo, hi
+
+
+def _fiber_halfwidth(values) -> np.ndarray:
+    (low, low_abs), (high, rel), high_abs = FIBER_BAND
+    v = np.abs(np.asarray(values, float))
+    return np.where(v < low, low_abs, np.where(v <= high, rel * v, high_abs))
+
+
+def eu_bounds(p, target) -> tuple[np.ndarray, np.ndarray]:
+    lo, hi = _rounding_interval(declared_value(p, target), target)
+    if target in SIGFIG:
+        lower, upper = lo * (1.0 + MINERAL_BAND[0]), hi * (1.0 + MINERAL_BAND[1])
+    else:
+        lower, upper = lo - _fiber_halfwidth(lo), hi + _fiber_halfwidth(hi)
+    return declared_value(lower, target), declared_value(upper, target)
+
+
+def eu_mask(y, p, target) -> np.ndarray:
+    y = np.asarray(y, float)
+    lower, upper = eu_bounds(p, target)
+    ok = np.isfinite(y) & np.isfinite(lower) & np.isfinite(upper)
+    out = np.zeros(len(y), dtype=bool)
+    out[ok] = (y[ok] >= lower[ok]) & (y[ok] <= upper[ok])
     return out
 
 
