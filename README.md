@@ -141,7 +141,6 @@ nutpred/
   viz.py                                target distribution, SHAP and observed-vs-predicted plots
 data/                                   example products, USDA thesaurus, reference table,
                                         fortificant lexicon, graphical abstract
-tests/                                  unit tests (python -m pytest)
 requirements.txt, pyproject.toml
 ```
 
