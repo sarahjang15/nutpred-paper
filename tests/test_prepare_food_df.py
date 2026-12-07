@@ -27,10 +27,11 @@ def test_validity_rules_drop_implausible_profiles(bad):
     assert len(filter_valid(df)) == 1
 
 
-def test_trans_fat_is_checked_only_when_listed():
-    df = pd.DataFrame([panel(**{"Trans fatty acids(g)": 30.0})])
+def test_trans_fat_is_checked_only_when_reported():
+    df = pd.DataFrame([panel(**{"Trans fatty acids(g)": 30.0}), panel(**{"Trans fatty acids(g)": np.nan})])
     assert len(filter_valid(df)) == 1
-    assert len(filter_valid(df, VALIDITY_NUTRIENTS + ["Trans fatty acids(g)"])) == 0
+    assert len(filter_valid(df.drop(columns="Trans fatty acids(g)"))) == 2
+    assert len(filter_valid(df, [c for c in VALIDITY_NUTRIENTS if c != "Trans fatty acids(g)"])) == 2
 
 
 def test_validity_rule_is_skipped_when_a_nutrient_is_missing():

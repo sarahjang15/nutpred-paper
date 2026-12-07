@@ -24,8 +24,9 @@ TARGETS = ["Calcium(mg)", "Fiber(g)", "Iron(mg)"]
 
 VALIDITY_NUTRIENTS = [
     "Energy(kcal)", "Carbohydrate(g)", "Total fat(g)", "Protein(g)",
-    "Saturated fatty acids(g)", "Cholesterol(mg)",
+    "Saturated fatty acids(g)", "Cholesterol(mg)", "Trans fatty acids(g)",
 ]
+OPTIONAL_NUTRIENTS = ["Trans fatty acids(g)"]
 # Fat components and the divisor that puts each in grams.
 FAT_COMPONENTS = {"Trans fatty acids(g)": 1, "Saturated fatty acids(g)": 1, "Cholesterol(mg)": 1000}
 
@@ -47,11 +48,11 @@ def _num(df: pd.DataFrame, col: str) -> pd.Series:
 def filter_valid(df: pd.DataFrame, nutrients=VALIDITY_NUTRIENTS) -> pd.DataFrame:
     """Drop implausible nutrient profiles. A rule applies only if all its nutrients are listed."""
     nutrients = list(nutrients)
-    missing = [c for c in nutrients if c not in df.columns]
+    missing = [c for c in nutrients if c not in df.columns and c not in OPTIONAL_NUTRIENTS]
     if missing:
         raise KeyError(f"validity nutrients not in the table: {missing}")
     use = set(nutrients)
-    v = {c: _num(df, c) for c in nutrients}
+    v = {c: _num(df, c) if c in df.columns else pd.Series(np.nan, index=df.index) for c in nutrients}
 
     def ok(c):
         return v[c].notna() & (v[c] >= 0)
