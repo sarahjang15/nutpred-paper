@@ -57,3 +57,35 @@ def test_binary_and_score_follow_vocabulary_order():
     assert list(binary.columns) == ["binary_SALT", "binary_POTATO", "binary_SUGAR"]
     assert binary.iloc[0].tolist() == [1, 1, 0]
     assert score.iloc[0].tolist() == [MAX_SCORE - 1, MAX_SCORE, 0]
+
+
+def test_periods_inside_names_and_numbers_do_not_split():
+    assert clean_ingredient_text("Sugar, FD&C Yellow No. 5 Aluminum Lake, salt") == [
+        "sugar", "fd&c yellow no. 5 aluminum lake", "salt"]
+    assert clean_ingredient_text("Corn, less than 0.5% of: salt, U.S. certified color. Sugar") == [
+        "corn", "salt", "u.s. certified color", "sugar"]
+
+
+def test_period_variants_map_to_the_same_descriptor():
+    thesaurus = pd.DataFrame({"Parsed ingredient term": ["red no 40"], "Preferred descriptor": ["FD&C Red No. 40"]})
+    df = pd.DataFrame({"ingredients": ["Corn, Red No. 40"]})
+    assert map_ingredients(df, thesaurus)[1][0] == ["FD&C RED NO. 40"]
+
+
+def test_repeated_ingredient_keeps_its_first_score():
+    _, score = binary_score_features([["POTATO", "SALT", "POTATO"]], ["POTATO", "SALT"])
+    assert score.iloc[0].tolist() == [MAX_SCORE, MAX_SCORE - 1]
+
+
+def test_allergen_declarations_are_not_ingredients():
+    assert clean_ingredient_text("Corn, caramel color. CONTAINS: WHEAT.") == ["corn", "caramel color"]
+    assert clean_ingredient_text("Flour. Contains: milk, soy and tree nuts (almonds, pecans).") == ["flour"]
+    assert clean_ingredient_text("Corn. May contain milk and wheat ingredients.") == ["corn"]
+    assert clean_ingredient_text("Seasoning. Contains: sugar, salt, soy flour.") == ["seasoning", "sugar", "salt", "soy flour"]
+
+
+def test_percentage_phrases_are_removed_without_a_colon():
+    assert clean_ingredient_text("Corn, contains 2% or less of salt, sugar") == ["corn", "salt", "sugar"]
+    assert clean_ingredient_text("Corn, contains two percent or less of whey") == ["corn", "whey"]
+    assert clean_ingredient_text("Corn, less than 0.5% of natural flavors") == ["corn", "natural flavor"]
+    assert clean_ingredient_text("Corn, 2% milk") == ["corn", "2 milk"]
