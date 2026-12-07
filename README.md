@@ -33,7 +33,7 @@ The analysis uses the USDA FoodData Central **Branded Foods** database (April 20
 
 | File in `data/` | Contents |
 |---|---|
-| `food_df.example.csv` | 100 real products drawn from the cohort (seed 42, 12–13 per target zero-pattern cell), with their USDA `fdc_id`, the paper's own train-fitted `umap_20`, and the `binary_` / `score_` / `n_ingredients` columns built by `nutpred.build_ingredient_features`. An example, not a result: metrics from it say nothing about the paper. |
+| `food_df.example.csv` | 100 real products drawn from the cohort (seed 42, 12–13 per target zero-pattern cell), with their USDA `fdc_id`, label text and per-100 g panel: the input columns only. Ingredient features are built from it by the pipeline below. |
 | `thesaurus.xlsx` | The complete USDA Ingredient Thesaurus (25,671 rows), unchanged. |
 | `ingnut_df.example.csv` | The paper's top-100 snack ingredient reference table (SR Legacy profiles, Supplementary Table S2). For your own data, supply a reference table built from SR Legacy in the same layout. |
 | `fortification_lexicon.example.csv` | The fortificant terms the paper's flags were matched with (calcium 16, fiber 19, iron 3). The paper's `high_<nutrient>` flags were annotated manually per ingredient statement and are not distributed. |
@@ -65,10 +65,15 @@ W20-Z converts to per-serving amounts, which needs `serving_size_unit` to be `g`
 ## Quick start
 
 ```bash
-python run.py --hurdle --n-trials 5
+python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlier-removal \
+  --out-csv food_df.csv
+python -m nutpred.build_ingredient_features --food-df food_df.csv --binary --score \
+  --thesaurus-df data/thesaurus.xlsx --ingnut-df data/ingnut_df.example.csv \
+  --out-csv food_df_features.csv
+python run.py --food-df food_df_features.csv --hurdle --ing-feature "none,binary,score" --n-trials 5
 ```
 
-This trains on the example and writes to `./nutpred_outputs` in a couple of minutes. By default `run.py` fits four feature sets — `nut8` alone, `nut8+binary`, `nut8+score`, `nut8+umap_20` — one model per target per set. The paper's headline model is the combined set: `--ing-feature "binary+score+umap_20"`.
+This builds the binary and score features for the example, trains on it and writes to `./nutpred_outputs` in a couple of minutes, without an OpenAI key. By default `run.py` fits four feature sets — `nut8` alone, `nut8+binary`, `nut8+score`, `nut8+umap_20` — one model per target per set; `umap_20` needs step 2 of the pipeline run with `--api-key-file`. The paper's headline model is the combined set: `--ing-feature "binary+score+umap_20"`.
 
 ## Pipeline
 
@@ -81,7 +86,7 @@ python -m nutpred.prepare_food_df --food-df data/food_df.example.csv --no-outlie
   --out-csv food_df.csv
 
 # 2. Ingredient features: binary, score and umap_20 (UMAP fit on training rows)
-#    (without an OpenAI key, add --binary --score; the example's umap_20 is kept)
+#    (without an OpenAI key, add --binary --score and leave umap_20 out of step 4)
 python -m nutpred.build_ingredient_features --food-df food_df.csv \
   --thesaurus-df data/thesaurus.xlsx --ingnut-df data/ingnut_df.example.csv \
   --api-key-file ~/openai_key.txt \
